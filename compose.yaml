@@ -1,0 +1,9 @@
+services:
+  mongodbatlas:
+    image: 'mongodb/mongodb-atlas-local:latest'
+    ports:
+      - '27017'
+  ollama:
+    image: 'ollama/ollama:latest'
+    ports:
+      - '11434'

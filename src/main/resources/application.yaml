@@ -1,0 +1,106 @@
+spring:
+  application:
+    name: score-agent
+  mongodb:
+    # Built from score-manager.mongodb below: base-uri + every driver option as a query parameter
+    uri: ${score-manager.mongodb.base-uri}?maxPoolSize=${score-manager.mongodb.options.maxPoolSize}&minPoolSize=${score-manager.mongodb.options.minPoolSize}&maxIdleTimeMS=${score-manager.mongodb.options.maxIdleTimeMS}&maxLifeTimeMS=${score-manager.mongodb.options.maxLifeTimeMS}&waitQueueTimeoutMS=${score-manager.mongodb.options.waitQueueTimeoutMS}&maxConnecting=${score-manager.mongodb.options.maxConnecting}&connectTimeoutMS=${score-manager.mongodb.options.connectTimeoutMS}&socketTimeoutMS=${score-manager.mongodb.options.socketTimeoutMS}&serverSelectionTimeoutMS=${score-manager.mongodb.options.serverSelectionTimeoutMS}&heartbeatFrequencyMS=${score-manager.mongodb.options.heartbeatFrequencyMS}&retryWrites=${score-manager.mongodb.options.retryWrites}&retryReads=${score-manager.mongodb.options.retryReads}&readPreference=${score-manager.mongodb.options.readPreference}&readConcernLevel=${score-manager.mongodb.options.readConcernLevel}&w=${score-manager.mongodb.options.w}
+  ai:
+    ollama:
+      init:
+        pull-model-strategy: when_missing   # scarica i modelli al primo avvio
+      chat:
+        options:
+          model: qwen3:4b                   # provvisorio, lo scegliamo bene nell'ADR 0001
+      embedding:
+        options:
+          model: nomic-embed-text           # embedding a 768 dimensioni
+    vectorstore:
+      mongodb:
+        initialize-schema: true             # crea l'indice vettoriale
+    chat:
+      memory:
+        repository:
+          mongo:
+            create-indices: true
+
+server:
+  forward-headers-strategy: framework
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+
+score-manager:
+  cors:
+    # Browser frontends allowed to call the API (comma-separated, patterns like https://*.example.com allowed).
+    # On Cloud Run, override with the SCORE_MANAGER_CORS_ALLOWED_ORIGINS environment variable.
+    allowed-origins: http://localhost:4200,http://localhost:4201,https://nextnstream-frontend-791045478622.europe-west1.run.app,https://nextnstream.web.app,https://nextnstream.firebaseapp.com
+  mongodb:
+    # Connection string WITHOUT query options. Real value: SCORE_MANAGER_MONGODB_BASE_URI on Cloud Run
+    # (set by deploy.ps1), score-manager.mongodb.base-uri in application-local.yaml
+    base-uri: mongodb+srv://<USERNAME>:<PWD>@<CLUSTER_URL>/<DB_NAME>
+    # MongoDB driver options, appended to base-uri in spring.mongodb.uri above (Spring Boot has no
+    # properties for them). Keys are the standard connection string options. Every value is the
+    # driver/server default except minPoolSize and maxIdleTimeMS.
+    options:
+      # Max connections per server; once reached, requests queue up and wait (up to waitQueueTimeoutMS)
+      maxPoolSize: 100
+      # Connections kept open per server even when idle, re-created in the background when closed:
+      # the first request after a quiet period finds a ready connection (default: 0)
+      minPoolSize: 1
+      # Close connections unused for this long (ms), so a connection silently dropped by the network
+      # is never reused; with minPoolSize >= 1 the replacement opens in the background (default: 0 = never)
+      maxIdleTimeMS: 0
+      # Close connections this long (ms) after they were opened, even if in use (0 = never)
+      maxLifeTimeMS: 0
+      # How long (ms) a request waits for a free connection when the pool is full, before failing
+      waitQueueTimeoutMS: 120000
+      # Max connections being opened at the same time per server (limits connection storms)
+      maxConnecting: 2
+      # Time (ms) allowed to open a TCP connection, TLS handshake included
+      connectTimeoutMS: 10000
+      # Time (ms) allowed to wait for a reply on an open connection (0 = wait forever)
+      socketTimeoutMS: 0
+      # How long (ms) an operation waits for a suitable server (e.g. a primary during an election)
+      serverSelectionTimeoutMS: 30000
+      # How often (ms) the driver checks every node to discover the primary and detect failures
+      heartbeatFrequencyMS: 10000
+      # Retry a write / a read once after a transient network error or a primary election
+      retryWrites: true
+      retryReads: true
+      # Which node serves reads: primary (always consistent), primaryPreferred, secondary,
+      # secondaryPreferred or nearest (lower latency, possibly stale data)
+      readPreference: primary
+      # Isolation of reads: local (server default), available, majority (only data acknowledged by
+      # most nodes), linearizable or snapshot
+      readConcernLevel: local
+      # How many nodes must acknowledge a write: majority (server default since MongoDB 5.0)
+      # or a number (1 = primary only, faster but a write can be lost on failover)
+      w: majority
+
+management:
+  otlp:
+    metrics:
+      export:
+        # Metrics are pushed to Grafana Cloud over OTLP/HTTP. Off by default, so local runs and
+        # tests need no credentials: Cloud Run sets GRAFANA_OTLP_ENABLED=true.
+        enabled: true
+        url: ${GRAFANA_OTLP_URL:https://otlp-gateway-prod-eu-west-4.grafana.net/otlp/v1/metrics}
+        step: 30s
+        headers:
+          # Base64 of "<Grafana Cloud instance id>:<access policy token>", from Secret Manager on Cloud Run
+          Authorization: Basic ${GRAFANA_OTLP_AUTH:}
+  opentelemetry:
+    resource-attributes:
+      "[service.namespace]": nextnstream
+      "[deployment.environment.name]": ${DEPLOYMENT_ENVIRONMENT:prod}
+  metrics:
+    distribution:
+      # histogram buckets, needed for latency percentiles (p95, p99) in Grafana
+      percentiles-histogram:
+        "[http.server.requests]": true
