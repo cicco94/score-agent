@@ -50,10 +50,6 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.ai</groupId>
-			<artifactId>spring-ai-starter-mcp-client</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-starter-model-chat-memory-repository-mongodb</artifactId>
 		</dependency>
 		<dependency>
@@ -113,7 +109,6 @@
 			<scope>test</scope>
 		</dependency>
 
-		<!-- integration tests: real MongoDB Atlas local in Docker, wired through @ServiceConnection -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-testcontainers</artifactId>

@@ -1,9 +1,48 @@
 services:
   mongodbatlas:
-    image: 'mongodb/mongodb-atlas-local:latest'
+    image: 'mongodb/mongodb-atlas-local:8.3.11'
     ports:
       - '27017'
+
+  # Models are pulled from Hugging Face as GGUF (hf.co/<user>/<repo>:<quantization>), see
+  # run-docker-compose.ps1: the Ollama registry is not reachable from this Docker network.
   ollama:
-    image: 'ollama/ollama:latest'
+    image: 'ollama/ollama:0.40.25'
+    volumes:
+      # models survive container re-creation: no new multi-GB download
+      - ollama-models:/root/.ollama
     ports:
       - '11434'
+    healthcheck:
+      # healthy once the Ollama server answers: lets 'docker compose up --wait' wait for it
+      test: [ 'CMD', 'ollama', 'list' ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        reservations:
+          devices:
+            # NVIDIA GPU passed to the container (Docker Desktop + WSL2): without it Ollama runs on CPU
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Web UI to pull, inspect and try the models: docker compose --profile tools up -d open-webui
+  # The 'tools' profile keeps it out of the services started with the app.
+  open-webui:
+    image: 'ghcr.io/open-webui/open-webui:main'   # TODO pin a release tag
+    profiles: [ 'tools' ]
+    depends_on:
+      - ollama
+    ports:
+      - '3000:8080'
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    volumes:
+      - open-webui-data:/app/backend/data
+
+# Named volumes must be declared here, otherwise Compose rejects the file
+volumes:
+  ollama-models:
+  open-webui-data:

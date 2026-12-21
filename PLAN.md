@@ -20,16 +20,15 @@ created **in that step** (never earlier). Progress is tracked in `PROGRESS.md`.
 - Docs: `docs/adr/0001-local-model.md`, skill `.claude/skills/setup-local-model/SKILL.md`
   (pull the model, check it with `ollama ps`).
 
-## 2. MCP
+## 2. Tools
 
-- New project `score-mcp-server` (Spring Web + MCP Server, Streamable HTTP) wrapping score-manager
-  with `RestClient`; tools such as `get_leaderboard(gameId, username)`.
-- Handle score-manager's rate limit (1 req/s per caller): `@Retryable` with backoff and/or a short cache.
-- score-agent connects to it with the MCP client.
-- Docs: `docs/specs/mcp-tools.md` (parameters, responses, errors of each tool),
-  `docs/adr/0002-mcp-streamable-http.md`, skill `new-mcp-tool/SKILL.md`.
-- Open decision: extend score-manager with a timestamp and history/games endpoints, or keep tools
-  limited to the current API.
+- score-agent calls score-manager's public REST API (`GET /scores`) with `RestClient`; score-manager
+  is not changed.
+- Read-only `@Tool` `get_leaderboard(gameId, username?)` registered on the `ChatClient`; it adds ranks
+  and the player's position so the model does not have to count.
+- score-manager's rate limit (1 req/s per caller): `@Retryable` on 429 (Spring Framework 7).
+- Docs: `docs/adr/0002-leaderboard-tools-over-rest.md`, skill `new-tool/SKILL.md`.
+- MCP (later): expose score-agent's own tools as an MCP server, so other agents can reuse them.
 
 ## 3. RAG and memory
 
