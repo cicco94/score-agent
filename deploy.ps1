@@ -19,6 +19,10 @@ $Registry   = "$Region-docker.pkg.dev/$Project/nextnstream"   # same repository 
 $Service    = 'score-agent'
 $Image      = "$Registry/${Service}:latest"
 # Secret Manager name -> environment variable read by Spring (see application.yaml / application-cloud.yaml)
+# Secrets created elsewhere and only linked here (never asked): Grafana Cloud token, shared with score-manager
+$LinkedSecrets = [ordered]@{
+    'grafana-otlp-auth' = 'GRAFANA_OTLP_AUTH'
+}
 $Secrets    = [ordered]@{
     'score-agent-mongodb-uri' = 'SCORE_AGENT_MONGODB_BASE_URI'
     'anthropic-api-key'       = 'ANTHROPIC_API_KEY'
@@ -107,7 +111,16 @@ Remove-Variable mongoUri, anthropicKey
 # Adding a binding that already exists changes nothing, so this is safe on every run.
 $projectNumber = gcloud projects describe $Project --format 'value(projectNumber)'
 $runAccount = "$projectNumber-compute@developer.gserviceaccount.com"
-foreach ($name in $Secrets.Keys) {
+# Metrics to Grafana Cloud: on only if the Grafana secret exists (see docs/observability.md)
+$metricsOn = Test-Secret 'grafana-otlp-auth'
+if (-not $metricsOn) {
+    Write-Warning "Secret 'grafana-otlp-auth' not found: deploying WITHOUT metrics export (see docs/observability.md)"
+    $LinkedSecrets.Clear()
+}
+$allSecrets = [ordered]@{}
+foreach ($m in $Secrets, $LinkedSecrets) { foreach ($k in $m.Keys) { $allSecrets[$k] = $m[$k] } }
+
+foreach ($name in $allSecrets.Keys) {
     Invoke-Step "Let $runAccount read $name" {
         gcloud secrets add-iam-policy-binding $name --project $Project `
             --member "serviceAccount:$runAccount" --role roles/secretmanager.secretAccessor --condition None | Out-Null
@@ -152,8 +165,8 @@ Invoke-Step 'Deploy on Cloud Run' {
     gcloud run deploy $Service --image $Image --region $Region --project $Project `
         --allow-unauthenticated `
         --memory 1Gi --max-instances 1 `
-        --update-env-vars 'SPRING_PROFILES_ACTIVE=cloud' `
-        --update-secrets (($Secrets.GetEnumerator() | ForEach-Object { "$($_.Value)=$($_.Key):latest" }) -join ',')
+        --update-env-vars "SPRING_PROFILES_ACTIVE=cloud,GRAFANA_OTLP_ENABLED=$($metricsOn.ToString().ToLower())" `
+        --update-secrets (($allSecrets.GetEnumerator() | ForEach-Object { "$($_.Value)=$($_.Key):latest" }) -join ',')
 }
 
 # --- Check that the new revision is up (private service: an identity token is needed) ---
