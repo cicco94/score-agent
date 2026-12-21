@@ -25,7 +25,7 @@ Current status is in `PROGRESS.md`; read it before starting any task.
 | Tools | Spring AI `@Tool` (`tools/LeaderboardTools`) → `RestClient` (`client/ScoreManagerClient`) → score-manager's `GET /scores` |
 | RAG / vector store | MongoDB Atlas Vector Search (`mongodb/mongodb-atlas-local` in Docker Compose) |
 | Chat memory | `MessageChatMemoryAdvisor` + MongoDB chat memory repository, keyed by `conversationId` |
-| Observability | Micrometer → OTLP → Grafana Cloud, same as score-manager |
+| Observability | Micrometer → OTLP → Grafana Cloud, same as score-manager; `gen_ai.*` metrics from Spring AI (`docs/observability.md`) |
 | API docs | springdoc-openapi (`/swagger-ui.html`) |
 | Build | Maven wrapper |
 
@@ -121,6 +121,7 @@ Follow the style of `../score-manager`:
   such as `${GRAFANA_OTLP_AUTH:}`.
 - Every new agent, tool or graph node exposes metrics/traces with `gen_ai.*` names
   (OpenTelemetry GenAI semantic conventions; Spring AI observations already emit them).
+  Rules in `.claude/rules/observability.md`, metrics and Grafana queries in `docs/observability.md`.
 - Tests: JUnit 5. Controllers with `@WebMvcTest` + `@MockitoBean`; services with a fake `ChatModel`
   (no Ollama needed); integration tests with Testcontainers (`TestcontainersConfiguration`, MongoDB
   Atlas local). A change is done only when `./mvnw verify` passes.
@@ -137,7 +138,5 @@ Follow the style of `../score-manager`:
 
 ## Known issues
 
-- `spring-boot-opentelemetry` is missing (score-manager needed it for OTLP export on Boot 4), and
-  `management.otlp.metrics.export.enabled` is `true`: local runs try to push metrics without credentials.
 - Cloud Run service `score-agent` is private (`--no-allow-unauthenticated`) until the chat frontend and
   CORS exist.

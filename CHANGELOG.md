@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Metrics to Grafana Cloud: model calls and tokens (`gen_ai.*`), tool executions, `/chat` latency and
+  rate limiting; dashboard `docs/grafana/score-agent-ai.json`. Export is off unless
+  `GRAFANA_OTLP_ENABLED=true` (set by `deploy.ps1`).
 - Spring Boot 4.2.1 project with Spring AI 2.1.1 (Ollama, MongoDB Atlas vector store,
   chat memory), OTLP metrics and springdoc.
 - Docker Compose services for Ollama and MongoDB Atlas local.

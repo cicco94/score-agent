@@ -2,10 +2,12 @@
 
 Where the project stands. Update it at the end of every work session.
 
-**Current step:** 2. Tools (code written, to be verified); step 1 still has open items
+**Current step:** 4. Observability (code written, to be verified); earlier steps have open items
 
 ## Done
 
+- [x] Step 4: metrics to Grafana Cloud verified (`gen_ai_client_*`, `spring_ai_tool_*`); private dashboard
+      `nextnstream-cloudrun` v12: `service` variable read from metrics, new row "AI (Spring AI · gen_ai)"
 - [x] Spring Boot 4.2.1 project generated (Java 27, Spring AI 2.1.1, Ollama,
       MongoDB Atlas vector store, OTLP metrics, springdoc)
 - [x] Initial documentation: `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `README.md`,
@@ -27,6 +29,7 @@ Where the project stands. Update it at the end of every work session.
 
 ## Next
 
+- [ ] Step 4: decide whether the public dashboard copy shows the AI row (tokens are usage data)
 - [ ] `./mvnw verify` (new: `CloudProfileTests`, `RateLimitAspectTest`)
 - [ ] First deploy: Anthropic key, MongoDB user for the `score-agent` database, then `.\deploy.ps1`
       (asks the MongoDB URI and the Anthropic key, stores them in Secret Manager); budget alert on GCP
