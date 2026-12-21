@@ -34,7 +34,7 @@ created **in that step** (never earlier). Progress is tracked in `PROGRESS.md`.
 
 - Index game rules and FAQ in MongoDB Atlas Vector Search; answer with a retrieval advisor.
 - Conversation memory per user (`conversationId`).
-- Docs: `docs/adr/0003-mongodb-atlas-vector-search.md` (why Atlas instead of pgvector or a dedicated
+- Docs: `docs/adr/0004-mongodb-atlas-vector-search.md` (why Atlas instead of pgvector or a dedicated
   vector DB), `.claude/rules/rag.md` (fixed embedding dimension; re-index when the embedding model
   changes), skill `index-documents/SKILL.md`.
 

@@ -17,10 +17,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - GitHub Actions workflow running the tests; Testcontainers for MongoDB Atlas local.
 - Leaderboard tool `get_leaderboard`: the agent reads score-manager's REST API (`GET /scores`), adds
   ranks and the player's position, and retries when the rate limit answers 429.
+- `cloud` profile: Claude Haiku 5.5 via the Anthropic API instead of Ollama.
+- `Dockerfile` and `deploy.ps1`: deploy on Cloud Run with the `cloud` profile.
+- `POST /chat` rate limit: one message every 5 seconds per caller (`429` otherwise).
 - `run-docker-compose.ps1` / `stop-docker-compose.ps1`, Open WebUI for trying the models.
 
 ### Changed
 
+- MongoDB settings renamed from `score-manager.mongodb.*` to `score-agent.mongodb.*`
+  (`SCORE_AGENT_MONGODB_BASE_URI`).
 - Chat memory stored in MongoDB instead of a JDBC database.
 - Ollama runs on the NVIDIA GPU; Docker image versions are pinned.
 - Models are pulled from Hugging Face.

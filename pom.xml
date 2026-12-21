@@ -57,6 +57,16 @@
 			<artifactId>spring-ai-starter-model-ollama</artifactId>
 		</dependency>
 		<dependency>
+			<!-- Claude via API, used in the cloud profile (spring.ai.model.chat=anthropic); see ADR 0003 -->
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-model-anthropic</artifactId>
+		</dependency>
+		<dependency>
+			<!-- AOP for @RateLimit (RateLimitAspect), same as score-manager -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-aspectj</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-starter-vector-store-mongodb-atlas</artifactId>
 		</dependency>
