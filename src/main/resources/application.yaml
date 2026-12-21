@@ -1,21 +1,12 @@
 spring:
   application:
     name: score-agent
+  profiles:
+    default: dev
   mongodb:
-    # Built from score-manager.mongodb below: base-uri + every driver option as a query parameter
-    uri: ${score-manager.mongodb.base-uri}?maxPoolSize=${score-manager.mongodb.options.maxPoolSize}&minPoolSize=${score-manager.mongodb.options.minPoolSize}&maxIdleTimeMS=${score-manager.mongodb.options.maxIdleTimeMS}&maxLifeTimeMS=${score-manager.mongodb.options.maxLifeTimeMS}&waitQueueTimeoutMS=${score-manager.mongodb.options.waitQueueTimeoutMS}&maxConnecting=${score-manager.mongodb.options.maxConnecting}&connectTimeoutMS=${score-manager.mongodb.options.connectTimeoutMS}&socketTimeoutMS=${score-manager.mongodb.options.socketTimeoutMS}&serverSelectionTimeoutMS=${score-manager.mongodb.options.serverSelectionTimeoutMS}&heartbeatFrequencyMS=${score-manager.mongodb.options.heartbeatFrequencyMS}&retryWrites=${score-manager.mongodb.options.retryWrites}&retryReads=${score-manager.mongodb.options.retryReads}&readPreference=${score-manager.mongodb.options.readPreference}&readConcernLevel=${score-manager.mongodb.options.readConcernLevel}&w=${score-manager.mongodb.options.w}
+    # Built from score-agent.mongodb below: base-uri + every driver option as a query parameter
+    uri: ${score-agent.mongodb.base-uri}?maxPoolSize=${score-agent.mongodb.options.maxPoolSize}&minPoolSize=${score-agent.mongodb.options.minPoolSize}&maxIdleTimeMS=${score-agent.mongodb.options.maxIdleTimeMS}&maxLifeTimeMS=${score-agent.mongodb.options.maxLifeTimeMS}&waitQueueTimeoutMS=${score-agent.mongodb.options.waitQueueTimeoutMS}&maxConnecting=${score-agent.mongodb.options.maxConnecting}&connectTimeoutMS=${score-agent.mongodb.options.connectTimeoutMS}&socketTimeoutMS=${score-agent.mongodb.options.socketTimeoutMS}&serverSelectionTimeoutMS=${score-agent.mongodb.options.serverSelectionTimeoutMS}&heartbeatFrequencyMS=${score-agent.mongodb.options.heartbeatFrequencyMS}&retryWrites=${score-agent.mongodb.options.retryWrites}&retryReads=${score-agent.mongodb.options.retryReads}&readPreference=${score-agent.mongodb.options.readPreference}&readConcernLevel=${score-agent.mongodb.options.readConcernLevel}&w=${score-agent.mongodb.options.w}
   ai:
-    ollama:
-      init:
-        pull-model-strategy: when_missing   # pull missing models at startup
-        timeout: 30m
-        max-retries: 2
-      chat:
-        model: hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M
-        num-ctx: 8192
-        think: false
-      embedding:
-        model: hf.co/nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0
     vectorstore:
       mongodb:
         initialize-schema: true
@@ -31,27 +22,10 @@ score-agent:
     # the same one used by the Angular micro-frontend. For a local score-manager on port 8081:
     # SCORE_MANAGER_URL=http://localhost:8081
     base-url: ${SCORE_MANAGER_URL:https://score-manager-791045478622.europe-west1.run.app}
-
-server:
-  forward-headers-strategy: framework
-
-springdoc:
-  api-docs:
-    path: /v3/api-docs
-  swagger-ui:
-    path: /swagger-ui.html
-    operations-sorter: method
-    tags-sorter: alpha
-    display-request-duration: true
-
-score-manager:
-  cors:
-    # Browser frontends allowed to call the API (comma-separated, patterns like https://*.example.com allowed).
-    # On Cloud Run, override with the SCORE_MANAGER_CORS_ALLOWED_ORIGINS environment variable.
-    allowed-origins: http://localhost:4200,http://localhost:4201,https://nextnstream-frontend-791045478622.europe-west1.run.app,https://nextnstream.web.app,https://nextnstream.firebaseapp.com
   mongodb:
-    # Connection string WITHOUT query options. Real value: SCORE_MANAGER_MONGODB_BASE_URI on Cloud Run
-    # (set by deploy.ps1), score-manager.mongodb.base-uri in application-local.yaml
+    # Connection string WITHOUT query options (chat memory, later vectors). Real value:
+    # SCORE_AGENT_MONGODB_BASE_URI on Cloud Run (Secret Manager, asked by deploy.ps1), score-agent.mongodb.base-uri in
+    # application-local.yaml. Never write the real one here: it would end up in the image.
     base-uri: mongodb+srv://<USERNAME>:<PWD>@<CLUSTER_URL>/<DB_NAME>
     # MongoDB driver options, appended to base-uri in spring.mongodb.uri above (Spring Boot has no
     # properties for them). Keys are the standard connection string options. Every value is the
@@ -91,6 +65,18 @@ score-manager:
       # How many nodes must acknowledge a write: majority (server default since MongoDB 5.0)
       # or a number (1 = primary only, faster but a write can be lost on failover)
       w: majority
+
+server:
+  forward-headers-strategy: framework
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
 
 management:
   otlp:

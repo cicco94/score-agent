@@ -1,5 +1,6 @@
 package com.nextnstream.score_agent.controller;
 
+import com.nextnstream.score_agent.annotation.RateLimit;
 import com.nextnstream.score_agent.dto.ChatAnswer;
 import com.nextnstream.score_agent.dto.ChatRequest;
 import com.nextnstream.score_agent.service.ChatService;
@@ -33,6 +34,7 @@ public class ChatController {
      * @return the answer with its conversation id
      */
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimit(seconds = 5)
     @Operation(
             summary = "Send a message to the agent",
             description = """
@@ -40,11 +42,17 @@ public class ChatController {
 
                     Omit `conversationId` to start a new conversation: the response contains the id to send
                     back with the next messages, so the agent remembers what was said.
+
+                    **Rate limit:** one message every 5 seconds per caller; extra requests receive `429`.
+                    Every message costs model tokens, so the limit also caps spending.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The agent's answer"),
             @ApiResponse(responseCode = "400",
                     description = "Invalid body: missing JSON, blank `message`, or a field too long",
+                    content = @Content),
+            @ApiResponse(responseCode = "429",
+                    description = "Too many requests: wait 5 seconds before sending another message",
                     content = @Content)
     })
     public ChatAnswer chat(@RequestBody @Valid final ChatRequest request) {

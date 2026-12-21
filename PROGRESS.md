@@ -20,16 +20,24 @@ Where the project stands. Update it at the end of every work session.
 - [x] Unit tests: `ChatControllerTest` (MockMvc), `ChatServiceTest` (fake `ChatModel`, memory checks)
 - [x] Step 2 code: `@Tool get_leaderboard` → `ScoreManagerClient` (`GET /scores`, retry on 429);
       score-manager unchanged; ADR 0002
+- [x] Cloud profile: Claude Haiku 5.5 via API (`application-cloud.yaml`), embeddings/vector store off in
+      the cloud; `@RateLimit` on `POST /chat` (5 s per caller); ADR 0003
+- [x] `Dockerfile` and `deploy.ps1` (private Cloud Run service, max 1 instance); MongoDB settings renamed
+      to `score-agent.mongodb.*`, unused CORS properties removed
 
 ## Next
 
+- [ ] `./mvnw verify` (new: `CloudProfileTests`, `RateLimitAspectTest`)
+- [ ] First deploy: Anthropic key, MongoDB user for the `score-agent` database, then `.\deploy.ps1`
+      (asks the MongoDB URI and the Anthropic key, stores them in Secret Manager); budget alert on GCP
+      and monthly spend limit in the Claude Console
 - [ ] score-agent: `./mvnw verify`, then ask "Who is first in game 1?" (Cloud Run score-manager by default)
 - [ ] Switch the chat model to the non-thinking `hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M`
       (the Hugging Face Qwen3 GGUF ignores `think: false`); check `ollama show` lists `tools`
 - [ ] Safety net in `ChatService`: strip anything up to `</think>` from answers, with a test
 - [ ] Write `docs/adr/0001-local-model.md` (VRAM budget, Hugging Face, thinking issue)
 - [ ] Skills `setup-local-model/SKILL.md` and `new-tool/SKILL.md`
-- [ ] Fix the remaining known issues in `AGENTS.md` (OTLP config, properties copied from score-manager)
+- [ ] Fix the remaining known issue in `AGENTS.md` (OTLP export on without credentials)
 
 ## Open questions
 

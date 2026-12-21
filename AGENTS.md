@@ -21,6 +21,7 @@ Current status is in `PROGRESS.md`; read it before starting any task.
 | Framework | Spring Boot 4.2.1 (Spring Framework 7) |
 | AI | Spring AI 2.1.1 (BOM in `pom.xml`) |
 | Model (local) | Qwen3 4B Q4_K_M from Hugging Face (`hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M`) on Ollama (GPU, 8k context, thinking off); embeddings `hf.co/nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0` |
+| Model (cloud) | Claude Haiku 5.5 (`claude-haiku-5-5`) via `spring-ai-starter-model-anthropic`, profile `cloud` (`application-cloud.yaml`); see `docs/adr/0003-chat-model-local-and-cloud.md` |
 | Tools | Spring AI `@Tool` (`tools/LeaderboardTools`) → `RestClient` (`client/ScoreManagerClient`) → score-manager's `GET /scores` |
 | RAG / vector store | MongoDB Atlas Vector Search (`mongodb/mongodb-atlas-local` in Docker Compose) |
 | Chat memory | `MessageChatMemoryAdvisor` + MongoDB chat memory repository, keyed by `conversationId` |
@@ -42,6 +43,7 @@ Use the Maven wrapper (`./mvnw` on Linux/macOS/Git Bash, `mvnw.cmd` on Windows P
 | Package jar | `./mvnw package -DskipTests` |
 | Start local services + pull missing models | `.\run-docker-compose.ps1` |
 | Stop local services (models kept) | `.\stop-docker-compose.ps1` |
+| Build and deploy on Cloud Run (profile `cloud`) | `.\deploy.ps1` |
 
 Models are pulled from **Hugging Face** (`hf.co/<user>/<repo>:<quantization>`), not from the Ollama
 registry, which is not reachable from the Docker network. `run-docker-compose.ps1` reads the model
@@ -76,6 +78,10 @@ Angular MFE (chat) ──HTTP/SSE──► score-agent ──REST GET /scores─
   which uses `client/ScoreManagerClient`. Tools are read-only. `ChatClientConfig` registers them with
   `defaultTools`.
 - Tools add the rank of each entry: a 4B model often miscounts list items.
+- Two chat starters (Ollama, Anthropic) are on the classpath: `spring.ai.model.chat` must always name one,
+  otherwise both activate and the `ChatClient.Builder` fails. Default `ollama`; `anthropic` in the cloud profile.
+- `POST /chat` is rate limited with `@RateLimit` (`aspect/RateLimitAspect`, copied from score-manager):
+  one message every 5 seconds per caller, in memory, per instance.
 - The Angular chat micro-frontend does not exist yet (see `PLAN.md`).
 
 ### Environment variables
@@ -83,6 +89,9 @@ Angular MFE (chat) ──HTTP/SSE──► score-agent ──REST GET /scores─
 | Variable | Default | Purpose |
 |---|---|---|
 | `SCORE_MANAGER_URL` | the Cloud Run deployment | Base URL of score-manager's REST API (`http://localhost:8081` for a local one) |
+| `SPRING_PROFILES_ACTIVE` | none | `cloud` on Cloud Run: Claude instead of Ollama, no Docker Compose, no vector store |
+| `ANTHROPIC_API_KEY` | empty | Anthropic key, cloud profile only (Secret Manager secret `anthropic-api-key`, asked by `deploy.ps1`) |
+| `SCORE_AGENT_MONGODB_BASE_URI` | placeholder | MongoDB Atlas connection string without options (`score-agent.mongodb.base-uri` in `application-local.yaml`; Secret Manager secret `score-agent-mongodb-uri`, asked by `deploy.ps1`) |
 
 ## Related repositories (sibling folders in `../`)
 
@@ -130,5 +139,5 @@ Follow the style of `../score-manager`:
 
 - `spring-boot-opentelemetry` is missing (score-manager needed it for OTLP export on Boot 4), and
   `management.otlp.metrics.export.enabled` is `true`: local runs try to push metrics without credentials.
-- `application.yaml` still holds properties copied from score-manager (`score-manager.*` prefix,
-  CORS origins, MongoDB `mongodb+srv` placeholder): rename or remove them.
+- Cloud Run service `score-agent` is private (`--no-allow-unauthenticated`) until the chat frontend and
+  CORS exist.

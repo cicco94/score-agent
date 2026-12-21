@@ -19,10 +19,24 @@ flowchart LR
     UI[Angular MFE<br/>chat] -->|HTTP / SSE| A[score-agent<br/>Spring AI]
     A -->|REST GET /scores| S[score-manager<br/>Cloud Run]
     S --> DB[(MongoDB<br/>scores)]
-    A --> O[Ollama<br/>local model]
     A --> V[(MongoDB Atlas<br/>memory, vectors)]
     A -.->|OTLP| G[Grafana Cloud]
+
+    subgraph local [Local: profile dev]
+        O[Ollama in Docker<br/>RTX 3060 GPU]
+        HF[Hugging Face<br/>Qwen3 4B + nomic-embed GGUF]
+        HF -->|models pulled once<br/>run-docker-compose.ps1| O
+    end
+    subgraph cloud [Cloud Run: profile cloud]
+        C[Anthropic API<br/>Claude Haiku 5.5]
+    end
+    A -->|chat + embeddings| O
+    A -->|chat| C
 ```
+
+Locally the models come from **Hugging Face** (`hf.co/<user>/<repo>:<quantization>`): Ollama downloads the
+GGUF files once into a Docker volume and runs them on the GPU. In the cloud there is no Ollama: the `cloud`
+profile calls Claude through the Anthropic API.
 
 Planned components not built yet: the chat micro-frontend, the LangGraph4j graph.
 
@@ -32,6 +46,18 @@ By default the tool reads the score-manager deployed on Cloud Run. To use a loca
 $env:SCORE_MANAGER_URL = 'http://localhost:8081'
 .\mvnw.cmd spring-boot:run
 ```
+
+In the cloud (Cloud Run) the `cloud` profile uses **Claude Haiku 5.5** through the Anthropic API instead
+of Ollama: no GPU to pay for. See [ADR 0003](docs/adr/0003-chat-model-local-and-cloud.md).
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'cloud'; $env:ANTHROPIC_API_KEY = '<your key>'
+.\mvnw.cmd spring-boot:run
+```
+
+`POST /chat` accepts one message every 5 seconds per caller.
+
+Deploy on Cloud Run with `.\deploy.ps1` (private service; one-time setup in the script's header).
 
 ## Tech stack
 

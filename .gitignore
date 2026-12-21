@@ -35,7 +35,6 @@ build/
 ### Secrets ###
 .env
 .env.*
-application-local.yaml
 
 ### Claude Code: personal files ###
 CLAUDE.local.md
@@ -43,3 +42,4 @@ CLAUDE.local.md
 
 ## props
 application-local.yaml
+application-cloud.yaml
