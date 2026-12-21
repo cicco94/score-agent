@@ -7,21 +7,30 @@ spring:
   ai:
     ollama:
       init:
-        pull-model-strategy: when_missing   # scarica i modelli al primo avvio
+        pull-model-strategy: when_missing   # pull missing models at startup
+        timeout: 30m
+        max-retries: 2
       chat:
-        options:
-          model: qwen3:4b                   # provvisorio, lo scegliamo bene nell'ADR 0001
+        model: hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M
+        num-ctx: 8192
+        think: false
       embedding:
-        options:
-          model: nomic-embed-text           # embedding a 768 dimensioni
+        model: hf.co/nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0
     vectorstore:
       mongodb:
-        initialize-schema: true             # crea l'indice vettoriale
+        initialize-schema: true
     chat:
       memory:
         repository:
           mongo:
             create-indices: true
+
+score-agent:
+  score-manager:
+    # REST API the leaderboard tool calls (GET /scores). Default: the public deployment on Cloud Run,
+    # the same one used by the Angular micro-frontend. For a local score-manager on port 8081:
+    # SCORE_MANAGER_URL=http://localhost:8081
+    base-url: ${SCORE_MANAGER_URL:https://score-manager-791045478622.europe-west1.run.app}
 
 server:
   forward-headers-strategy: framework

@@ -20,10 +20,10 @@ Current status is in `PROGRESS.md`; read it before starting any task.
 | Language / runtime | Java 27 |
 | Framework | Spring Boot 4.2.1 (Spring Framework 7) |
 | AI | Spring AI 2.1.1 (BOM in `pom.xml`) |
-| Model (local) | Ollama, started by Docker Compose |
-| Tools | MCP client (`spring-ai-starter-mcp-client`) → `score-mcp-server` (not created yet) |
+| Model (local) | Qwen3 4B Q4_K_M from Hugging Face (`hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M`) on Ollama (GPU, 8k context, thinking off); embeddings `hf.co/nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0` |
+| Tools | Spring AI `@Tool` (`tools/LeaderboardTools`) → `RestClient` (`client/ScoreManagerClient`) → score-manager's `GET /scores` |
 | RAG / vector store | MongoDB Atlas Vector Search (`mongodb/mongodb-atlas-local` in Docker Compose) |
-| Chat memory | Spring AI chat memory repository (see "Known issues") |
+| Chat memory | `MessageChatMemoryAdvisor` + MongoDB chat memory repository, keyed by `conversationId` |
 | Observability | Micrometer → OTLP → Grafana Cloud, same as score-manager |
 | API docs | springdoc-openapi (`/swagger-ui.html`) |
 | Build | Maven wrapper |
@@ -40,23 +40,49 @@ Use the Maven wrapper (`./mvnw` on Linux/macOS/Git Bash, `mvnw.cmd` on Windows P
 | Run tests | `./mvnw test` |
 | Full build | `./mvnw verify` |
 | Package jar | `./mvnw package -DskipTests` |
+| Start local services + pull missing models | `.\run-docker-compose.ps1` |
+| Stop local services (models kept) | `.\stop-docker-compose.ps1` |
+
+Models are pulled from **Hugging Face** (`hf.co/<user>/<repo>:<quantization>`), not from the Ollama
+registry, which is not reachable from the Docker network. `run-docker-compose.ps1` reads the model
+names from `application.yaml`, so change them only there. A GGUF from Hugging Face brings its own chat
+template: check that `ollama show <model>` lists `tools` before using it as the chat model.
 
 `spring-boot-docker-compose` starts the services in `compose.yaml` (Ollama, MongoDB Atlas local)
 automatically when the app starts, so **Docker must be running**. The Ollama container starts with
 no model: pull it once (`docker compose exec ollama ollama pull <model>`) or set
 `spring.ai.ollama.init.pull-model-strategy`.
 
+The Ollama service in `compose.yaml` reserves the NVIDIA GPU: it does not start on a machine without one.
+
+**Spring AI 2.x property names:** Ollama model options sit directly under `spring.ai.ollama.chat`
+and `spring.ai.ollama.embedding` (`model`, `num-ctx`, `think`), with no `.options` level. Many
+tutorials show the 1.x names, which are silently ignored. When unsure, check the `*Properties`
+class in the auto-configuration sources jar.
+
 ## Architecture (target)
 
 ```
-Angular MFE (chat) ──HTTP/SSE──► score-agent ──MCP──► score-mcp-server ──REST──► score-manager
-                                   │  ChatClient, LangGraph4j, RAG, memory
+Angular MFE (chat) ──HTTP/SSE──► score-agent ──REST GET /scores──► score-manager ──► MongoDB (scores)
+                                   │  ChatClient + @Tool, LangGraph4j, RAG, memory
                                    ├──► Ollama (local model)
-                                   └──► MongoDB Atlas (vectors)
+                                   └──► MongoDB Atlas (chat memory, vectors)
 ```
 
-- `score-agent` never calls score-manager directly: every leaderboard access goes through an MCP tool.
-- `score-mcp-server` and the Angular chat micro-frontend do not exist yet (see `PLAN.md`).
+- score-manager is a plain REST API that knows nothing about AI: **all the AI lives in score-agent**,
+  which is just one more client of score-manager, like the Angular micro-frontend.
+  See `docs/adr/0002-leaderboard-tools-over-rest.md`.
+- The model never calls score-manager: it asks to call a `@Tool` method of `tools/LeaderboardTools`,
+  which uses `client/ScoreManagerClient`. Tools are read-only. `ChatClientConfig` registers them with
+  `defaultTools`.
+- Tools add the rank of each entry: a 4B model often miscounts list items.
+- The Angular chat micro-frontend does not exist yet (see `PLAN.md`).
+
+### Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SCORE_MANAGER_URL` | the Cloud Run deployment | Base URL of score-manager's REST API (`http://localhost:8081` for a local one) |
 
 ## Related repositories (sibling folders in `../`)
 
@@ -67,13 +93,13 @@ Angular MFE (chat) ──HTTP/SSE──► score-agent ──MCP──► score-
 
 ### score-manager API facts the agent depends on
 
-- `GET /scores?gameId={long}&username={string}` → top 10 scores of the game, plus the user's best
-  score as an 11th entry when outside the top 10. Both parameters are required.
-- `POST /scores` with `{"gameId", "username", "score"}` → id of the new document (plain text).
-- **Rate limit: 1 request per second per caller, per endpoint** (HTTP 429 otherwise). All agent
-  traffic reaches score-manager as a single caller, so tool calls must retry with backoff or be cached.
-- A `Score` has **no timestamp** and there is **no endpoint listing games or history**: questions about
-  trends over time cannot be answered until score-manager is extended.
+- `GET /scores?gameId={long}&username={string}` → top 10 scores of the game, highest first, plus the
+  user's best score as an 11th entry when outside the top 10. Both parameters are required; an empty
+  `username` returns the top 10 only. The exact position outside the top 10 is not available.
+- **Rate limit: 1 request per second per caller, per endpoint** (HTTP 429 otherwise). All agent traffic
+  is a single caller: `ScoreManagerClient` retries on 429 with `@Retryable` (`@EnableResilientMethods`
+  in `config/ResilienceConfig`).
+- There is no endpoint listing games or history: questions about trends over time cannot be answered.
 
 ## Conventions
 
@@ -86,8 +112,9 @@ Follow the style of `../score-manager`:
   such as `${GRAFANA_OTLP_AUTH:}`.
 - Every new agent, tool or graph node exposes metrics/traces with `gen_ai.*` names
   (OpenTelemetry GenAI semantic conventions; Spring AI observations already emit them).
-- Tests: JUnit 5; integration tests with Testcontainers once added. A change is done only when
-  `./mvnw verify` passes.
+- Tests: JUnit 5. Controllers with `@WebMvcTest` + `@MockitoBean`; services with a fake `ChatModel`
+  (no Ollama needed); integration tests with Testcontainers (`TestcontainersConfiguration`, MongoDB
+  Atlas local). A change is done only when `./mvnw verify` passes.
 - Prompts live in `src/main/resources/prompts/` as files, not as long strings in Java code.
 
 ## Rules
@@ -99,12 +126,9 @@ Follow the style of `../score-manager`:
 - Create documentation files only when the code they describe exists (see `PLAN.md`).
 - After finishing a step or sub-task, update `PROGRESS.md`; user-visible changes go in `CHANGELOG.md`.
 
-## Known issues (to fix in step 1)
+## Known issues
 
-- `spring-ai-starter-model-chat-memory-repository-jdbc` needs a JDBC `DataSource`, but the project has
-  no relational database: the app will fail to start. Use the MongoDB chat memory repository instead,
-  or add a database.
 - `spring-boot-opentelemetry` is missing (score-manager needed it for OTLP export on Boot 4), and
-  `management.otlp.*` is not configured yet.
-- No Testcontainers dependencies yet.
-- `compose.yaml` uses `:latest` image tags: pin versions for reproducible builds.
+  `management.otlp.metrics.export.enabled` is `true`: local runs try to push metrics without credentials.
+- `application.yaml` still holds properties copied from score-manager (`score-manager.*` prefix,
+  CORS origins, MongoDB `mongodb+srv` placeholder): rename or remove them.
