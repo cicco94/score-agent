@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- One trace id per HTTP call, shared with score-manager: read from `traceparent` / `X-Cloud-Trace-Context` or
+  created, written in every log line, returned in `X-Trace-Id` and sent to score-manager in `traceparent`.
+- One log line per HTTP call received and per call to score-manager, without credentials; bodies only with
+  `SCORE_AGENT_HTTP_LOG_BODIES=true`. JSON logs linked to the Cloud Run trace when deployed.
 - CORS on `POST /chat` for the NextNStream frontends (same origins as score-manager,
   `score-agent.cors.allowed-origins`, overridable with `SCORE_AGENT_CORS_ALLOWED_ORIGINS`).
 - Metrics to Grafana Cloud: model calls and tokens (`gen_ai.*`), tool executions, `/chat` latency and

@@ -30,8 +30,13 @@ Where the project stands. Update it at the end of every work session.
 - [x] CORS on `POST /chat` (`config/CorsConfig`, same origins as score-manager), `CorsConfigTest`;
       first chat UI in `../nextnstream-mfe-score-manager` (card "Ask the agent")
 
+- [x] Shared trace id with score-manager and HTTP logs (`logging/`, `docs/observability.md`); tested locally,
+      not deployed
+
 ## Next
 
+- [ ] Deploy score-manager (branch `feat/http-request-tracing`) and score-agent, then check in Logs Explorer that
+      one `trace=` filter shows both services
 - [ ] Redeploy with `.\deploy.ps1` so the CORS headers reach Cloud Run
 
 - [ ] Step 4: decide whether the public dashboard copy shows the AI row (tokens are usage data)

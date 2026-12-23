@@ -82,6 +82,10 @@ Angular MFE (chat) ──HTTP/SSE──► score-agent ──REST GET /scores─
   otherwise both activate and the `ChatClient.Builder` fails. Default `ollama`; `anthropic` in the cloud profile.
 - `POST /chat` is rate limited with `@RateLimit` (`aspect/RateLimitAspect`, copied from score-manager):
   one message every 5 seconds per caller, in memory, per instance.
+- One `traceId` per HTTP call, shared with score-manager (`logging/`): `HttpLoggingFilter` reads or creates it and
+  logs the call, `TracePropagationInterceptor` sends it in `traceparent`. Add that interceptor to every new client
+  of our own services, never to third-party ones. Run work on other threads with Reactor or Spring's task
+  executor, which keep the id. See `docs/observability.md`.
 - CORS: `config/CorsConfig` allows `POST /chat` from `score-agent.cors.allowed-origins` (same list as
   score-manager). A first chat card lives in `../nextnstream-mfe-score-manager`; the dedicated chat
   micro-frontend with SSE (PLAN step 6) does not exist yet.
@@ -91,6 +95,9 @@ Angular MFE (chat) ──HTTP/SSE──► score-agent ──REST GET /scores─
 | Variable | Default | Purpose |
 |---|---|---|
 | `SCORE_AGENT_CORS_ALLOWED_ORIGINS` | the NextNStream frontends | Browser origins allowed to call `POST /chat` (`score-agent.cors.allowed-origins`) |
+| `SCORE_AGENT_HTTP_LOG_BODIES` | `false` | Logs the bodies of HTTP calls: they hold what users write |
+| `LOGGING_STRUCTURED_FORMAT_CONSOLE` | none (plain text) | JSON logs for Google Cloud Logging, set by `deploy.ps1` |
+| `SCORE_AGENT_GCP_PROJECT` | empty | Project id that links logs to the Cloud Run trace, set by `deploy.ps1` |
 | `SCORE_MANAGER_URL` | the Cloud Run deployment | Base URL of score-manager's REST API (`http://localhost:8081` for a local one) |
 | `SPRING_PROFILES_ACTIVE` | none | `cloud` on Cloud Run: Claude instead of Ollama, no Docker Compose, no vector store |
 | `ANTHROPIC_API_KEY` | empty | Anthropic key, cloud profile only (Secret Manager secret `anthropic-api-key`, asked by `deploy.ps1`) |

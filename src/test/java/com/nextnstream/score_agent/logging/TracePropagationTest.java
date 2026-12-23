@@ -17,7 +17,9 @@ import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
@@ -160,6 +162,11 @@ class TracePropagationTest {
         @Bean
         ChatClient chatClient(LeaderboardTools tools) {
             ChatModel model = new ChatModel() {
+                @Override
+                public ChatOptions getOptions() {
+                    return ToolCallingChatOptions.builder().build(); // Spring AI runs tools only with these options
+                }
+
                 @Override
                 public ChatResponse call(Prompt prompt) {
                     if (prompt.getInstructions().getLast() instanceof ToolResponseMessage) {
