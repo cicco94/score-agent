@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- CORS on `POST /chat` for the NextNStream frontends (same origins as score-manager,
+  `score-agent.cors.allowed-origins`, overridable with `SCORE_AGENT_CORS_ALLOWED_ORIGINS`).
 - Metrics to Grafana Cloud: model calls and tokens (`gen_ai.*`), tool executions, `/chat` latency and
   rate limiting; dashboard `docs/grafana/score-agent-ai.json`. Export is off unless
   `GRAFANA_OTLP_ENABLED=true` (set by `deploy.ps1`).

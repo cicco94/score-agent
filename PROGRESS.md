@@ -27,7 +27,12 @@ Where the project stands. Update it at the end of every work session.
 - [x] `Dockerfile` and `deploy.ps1` (private Cloud Run service, max 1 instance); MongoDB settings renamed
       to `score-agent.mongodb.*`, unused CORS properties removed
 
+- [x] CORS on `POST /chat` (`config/CorsConfig`, same origins as score-manager), `CorsConfigTest`;
+      first chat UI in `../nextnstream-mfe-score-manager` (card "Ask the agent")
+
 ## Next
+
+- [ ] Redeploy with `.\deploy.ps1` so the CORS headers reach Cloud Run
 
 - [ ] Step 4: decide whether the public dashboard copy shows the AI row (tokens are usage data)
 - [ ] `./mvnw verify` (new: `CloudProfileTests`, `RateLimitAspectTest`)
