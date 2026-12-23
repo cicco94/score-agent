@@ -1,6 +1,7 @@
 package com.nextnstream.score_agent.client;
 
 import com.nextnstream.score_agent.client.dto.Score;
+import com.nextnstream.score_agent.logging.TraceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,9 @@ import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.client.ExpectedCount.times;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -80,6 +83,29 @@ class ScoreManagerClientTest {
 
         assertThatThrownBy(() -> client.getScores(1L, "cicco94"))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
+        server.verify();
+    }
+
+    @Test
+    void shouldSendTheCurrentTraceInTraceparent() {
+        String traceId = "2261ab395568909c8e829cf8d8249586";
+        server.expect(requestTo(URL))
+                .andExpect(header("traceparent", matchesPattern("00-" + traceId + "-[0-9a-f]{16}-01")))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        try (var _ = new TraceContext(traceId, true).open()) {
+            client.getScores(1L, "cicco94");
+        }
+        server.verify();
+    }
+
+    @Test
+    void shouldSendAValidTraceparentOutsideAnHttpCall() {
+        server.expect(requestTo(URL))
+                .andExpect(header("traceparent", matchesPattern("00-(?!0{32})[0-9a-f]{32}-[0-9a-f]{16}-00")))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        client.getScores(1L, "cicco94");
         server.verify();
     }
 

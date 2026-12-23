@@ -160,12 +160,13 @@ Invoke-Step "Push $Image" { docker push $Image }
 
 # Secrets are passed by reference (name:latest): their values never appear in the service config.
 # --max-instances 1: caps cost, and keeps the in-memory @RateLimit consistent (one JVM).
+# LOGGING_STRUCTURED_FORMAT_CONSOLE + SCORE_AGENT_GCP_PROJECT = JSON logs linked to the Cloud Run request log (traceId).
 # --memory 1Gi: Spring Boot + Spring AI need more than the 512Mi default.
 Invoke-Step 'Deploy on Cloud Run' {
     gcloud run deploy $Service --image $Image --region $Region --project $Project `
         --allow-unauthenticated `
         --memory 1Gi --max-instances 1 `
-        --update-env-vars "SPRING_PROFILES_ACTIVE=cloud,GRAFANA_OTLP_ENABLED=$($metricsOn.ToString().ToLower())" `
+        --update-env-vars "SPRING_PROFILES_ACTIVE=cloud,GRAFANA_OTLP_ENABLED=$($metricsOn.ToString().ToLower()),LOGGING_STRUCTURED_FORMAT_CONSOLE=com.nextnstream.score_agent.logging.CloudLoggingFormatter,SCORE_AGENT_GCP_PROJECT=$Project" `
         --update-secrets (($allSecrets.GetEnumerator() | ForEach-Object { "$($_.Value)=$($_.Key):latest" }) -join ',')
 }
 

@@ -3,6 +3,9 @@ spring:
     name: score-agent
   profiles:
     default: dev
+  reactor:
+    # Copies the traceId to Reactor's threads, where streamed answers run their tools (logging/TracingConfig)
+    context-propagation: auto
   mongodb:
     # Built from score-agent.mongodb below: base-uri + every driver option as a query parameter
     uri: ${score-agent.mongodb.base-uri}?maxPoolSize=${score-agent.mongodb.options.maxPoolSize}&minPoolSize=${score-agent.mongodb.options.minPoolSize}&maxIdleTimeMS=${score-agent.mongodb.options.maxIdleTimeMS}&maxLifeTimeMS=${score-agent.mongodb.options.maxLifeTimeMS}&waitQueueTimeoutMS=${score-agent.mongodb.options.waitQueueTimeoutMS}&maxConnecting=${score-agent.mongodb.options.maxConnecting}&connectTimeoutMS=${score-agent.mongodb.options.connectTimeoutMS}&socketTimeoutMS=${score-agent.mongodb.options.socketTimeoutMS}&serverSelectionTimeoutMS=${score-agent.mongodb.options.serverSelectionTimeoutMS}&heartbeatFrequencyMS=${score-agent.mongodb.options.heartbeatFrequencyMS}&retryWrites=${score-agent.mongodb.options.retryWrites}&retryReads=${score-agent.mongodb.options.retryReads}&readPreference=${score-agent.mongodb.options.readPreference}&readConcernLevel=${score-agent.mongodb.options.readConcernLevel}&w=${score-agent.mongodb.options.w}
@@ -17,6 +20,9 @@ spring:
             create-indices: true
 
 score-agent:
+  http-log:
+    # Bodies of POST /chat hold what users write: logged only when turned on
+    bodies: ${SCORE_AGENT_HTTP_LOG_BODIES:false}
   cors:
     # Browser frontends allowed to call POST /chat (comma-separated, patterns like https://*.example.com
     # allowed): the same list as score-manager. On Cloud Run, override with SCORE_AGENT_CORS_ALLOWED_ORIGINS.
@@ -72,6 +78,11 @@ score-agent:
 
 server:
   forward-headers-strategy: framework
+
+logging:
+  pattern:
+    # traceId of the HTTP call being served (logging/HttpLoggingFilter), in every plain text log line
+    correlation: "[%X{traceId:-}] "
 
 springdoc:
   api-docs:
