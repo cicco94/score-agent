@@ -1,0 +1,22 @@
+# Cloud Run profile (SPRING_PROFILES_ACTIVE=cloud): Claude via API instead of Ollama, no Docker Compose.
+# Secrets come only from environment variables, set from Secret Manager at deploy time.
+spring:
+  docker:
+    compose:
+      # There is no Docker on Cloud Run: Ollama and MongoDB Atlas local are not started
+      enabled: false
+  ai:
+    model:
+      chat: anthropic
+      # Anthropic has no embedding model and Ollama does not run in the cloud: embeddings and the
+      # vector store are off until RAG (PLAN step 3) picks a cloud embedding provider.
+      embedding: none
+    vectorstore:
+      type: none
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        # Small, fast and cheap; reliable at tool calling. Change here for a bigger model.
+        model: claude-haiku-5-5
+        # Upper bound of every answer: limits cost and keeps answers short
+        max-tokens: 1024
