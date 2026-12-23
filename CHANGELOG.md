@@ -29,6 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Metrics are pushed to Grafana Cloud during requests instead of on a timer, which timed out on Cloud Run
+  without CPU between requests.
 - MongoDB settings renamed from `score-manager.mongodb.*` to `score-agent.mongodb.*`
   (`SCORE_AGENT_MONGODB_BASE_URI`).
 - Chat memory stored in MongoDB instead of a JDBC database.

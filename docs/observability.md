@@ -2,7 +2,7 @@
 
 score-agent pushes its metrics to **Grafana Cloud** over OTLP, like score-manager: Micrometer's OTLP
 registry (`micrometer-registry-otlp`, with `spring-boot-starter-actuator` and `spring-boot-opentelemetry`)
-sends them every 30 seconds. Series carry `job="nextnstream/score-agent"`
+sends them during requests, at most every 30 seconds. Series carry `job="nextnstream/score-agent"`
 (`service.namespace` + `spring.application.name`).
 
 Export is **off by default** (`GRAFANA_OTLP_ENABLED=false`), so local runs and tests need no credentials.
@@ -116,6 +116,8 @@ $env:GRAFANA_OTLP_AUTH = Read-Host 'Base64 of instanceId:token'
 .\mvnw.cmd spring-boot:run
 ```
 
-!!! warning "Cloud Run and idle instances"
-    With request-based billing Cloud Run gives the container CPU only while it serves a request, so pushes
-    due while the service is idle may be delayed or lost when the instance scales to zero.
+!!! note "Cloud Run and idle instances"
+    With request-based billing (`--cpu-throttling`) Cloud Run gives the container CPU only while it serves
+    a request, so a background push would time out. The app pushes at the end of a request instead, at most
+    once per `step` (30 s), and once more on shutdown (`metrics/RequestDrivenOtlpMeterRegistry`). A push can
+    delay that response by at most 2 seconds. While nobody calls the service, graphs have gaps.
