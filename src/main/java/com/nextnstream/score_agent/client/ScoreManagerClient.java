@@ -1,6 +1,7 @@
 package com.nextnstream.score_agent.client;
 
 import com.nextnstream.score_agent.client.dto.Score;
+import com.nextnstream.score_agent.logging.TracePropagationInterceptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +21,8 @@ import java.util.List;
  * others. All the agent's tool calls come from this single client, so two calls in a row would fail:
  * {@link Retryable} waits a little more than a second and tries again (Spring Framework 7, enabled by
  * {@code @EnableResilientMethods}).</p>
+ *
+ * <p>Every attempt carries the trace id of the current HTTP call ({@link TracePropagationInterceptor}).</p>
  */
 @Component
 public class ScoreManagerClient {
@@ -37,7 +40,9 @@ public class ScoreManagerClient {
 
     /** Used by tests, to pass a builder bound to a mock server. */
     ScoreManagerClient(final RestClient.Builder builder, final String baseUrl) {
-        this.restClient = builder.baseUrl(baseUrl).build();
+        this.restClient = builder.baseUrl(baseUrl)
+                .requestInterceptor(new TracePropagationInterceptor())
+                .build();
     }
 
     /**
