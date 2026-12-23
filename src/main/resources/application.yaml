@@ -17,6 +17,10 @@ spring:
             create-indices: true
 
 score-agent:
+  cors:
+    # Browser frontends allowed to call POST /chat (comma-separated, patterns like https://*.example.com
+    # allowed): the same list as score-manager. On Cloud Run, override with SCORE_AGENT_CORS_ALLOWED_ORIGINS.
+    allowed-origins: http://localhost:4200,http://localhost:4201,https://nextnstream-frontend-791045478622.europe-west1.run.app,https://nextnstream.web.app,https://nextnstream.firebaseapp.com
   score-manager:
     # REST API the leaderboard tool calls (GET /scores). Default: the public deployment on Cloud Run,
     # the same one used by the Angular micro-frontend. For a local score-manager on port 8081:
